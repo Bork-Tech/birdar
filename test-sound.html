@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test sound for the mic test</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>@font-face{font-family:"Jersey 10";src:url(fonts/jersey-10-latin-400-normal.woff2) format("woff2")}body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px;box-sizing:border-box;background:#000;color:#fff;font:600 18px/1.45 system-ui,sans-serif;text-align:center}h1{margin:0;font:400 48px/1 "Jersey 10",sans-serif}ol{margin:0;padding-left:1.2em;max-width:42ch;text-align:left;color:#c4d6da}li{margin:6px 0}button{font:400 36px/1 "Jersey 10",sans-serif;background:#4fe3f0;color:#001a1e;border:0;padding:18px 40px;cursor:pointer}button:focus-visible{outline:4px solid #ffc53d}small{color:#8fb3b8;max-width:46ch}</style>
+</head>
+<body>
+<h1>Test sound</h1>
+<ol>
+<li>Turn this computer up to about 80% and press Play.</li>
+<li>Sit about 3 feet (1 meter) away, facing it, in a quiet room.</li>
+<li>On the glasses, open Sound check in BirdAR or Birddex, pinch for the mic test, then pinch to start.</li>
+</ol>
+<button id="play">Play</button>
+<small>It repeats every 30 seconds: a rising whistle, then five birds. The birds are from BirdNET-Analyzer's example recording, © 2024 BirdNET-Team, MIT License.</small>
+<script>
+let ctx = null;
+const button = document.getElementById("play");
+button.onclick = async () => {
+  if (ctx) { ctx.close(); ctx = null; button.textContent = "Play"; return; }
+  const me = ctx = new AudioContext();
+  button.textContent = "Loading…";
+  try {
+    const sound = me.createBufferSource();
+    sound.buffer = await me.decodeAudioData(await (await fetch("test-sound.flac")).arrayBuffer());
+    if (ctx !== me) return;
+    sound.loop = true; sound.connect(me.destination); sound.start();
+    button.textContent = "Stop";
+  } catch (e) { console.error(e); if (ctx === me) { me.close(); ctx = null; button.textContent = "Couldn't load it. Try again"; } }
+};
+</script>
+</body>
+</html>
