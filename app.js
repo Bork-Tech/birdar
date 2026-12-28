@@ -1,9 +1,10 @@
 /* BirdAR: names the birds around you on Meta Ray-Ban Display glasses, with the readings behind each match.
-   Screens, left to right: check - live - life list; pinch in the list opens a bird. Down from live: blank. */
+   Screens, left to right: check - live - life list; pinch in the list opens a bird, in the check the mic test. Down from live: blank. */
 import { ear, start, stop, setLevel, LEVELS } from "./engine/engine.js";
 import { $, esc, now, read, write, ago, call, day, khz, pic, say, progress, drawScope, facts, blank, goBlank, popUp } from "./engine/parts.js";
 import { saveClip, play, playing, stopClip } from "./engine/clips.js";
 import { pixelate } from "./pixels.js";
+import { tuneBusy, tuneView, tuneHint, tunePaint, tunePinch, tuneStop } from "./engine/tune.js";
 
 const SAVE = "birdar-list", AGAIN_S = 600;           // hearing a bird after this long counts as another time
 const LIFE = read(SAVE, {});                         // { sci: { name, n, first, last, best, hz, over, by, rar, pic, clip } }
@@ -63,7 +64,8 @@ const HINTS = {
   live: () => ["◀ Check", ear.state === "off" ? "Pinch: listen" : "Pinch: stop", ear.state === "on" ? "▼ Blank" : "", "Life list ▶"],
   life: () => ["◀ Live", list().length ? "Pinch: open" : "", list().length ? `▲▼ ${at + 1} of ${list().length}` : ""],
   bird: () => ["◀ Back", hasClip() ? (playing(order[at]) ? "Pinch: stop" : "Pinch: play") : "", "▲▼ Next"],
-  check: () => ["▲▼ Change", "Live ▶"],
+  check: () => ["▲▼ Change", "Pinch: mic test", "Live ▶"],
+  mic: () => [tuneBusy() ? "" : "◀ Back", tuneHint()],
   blank: () => [],
 };
 const hasClip = () => !!list()[at]?.[1].clip;
@@ -78,11 +80,12 @@ function draw() {
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("state").className = ear.state === "off" ? "" : "on";
   $("state").textContent = note || (ear.state === "off" || ear.state === "ask" ? "" : "■ Mic on");
-  const html = { live, life, bird, check, blank: quiet }[screen]();
+  const html = { live, life, bird, check, blank: quiet, mic: tuneView }[screen]();
   if (html !== drawn) { $("view").innerHTML = html; drawn = html; pixelate($("view")); paint(); }
   $("hints").innerHTML = HINTS[screen]().map(h => `<span>${h}</span>`).join("");
 }
 function paint() {
+  tunePaint();
   drawScope("#4fe3f0", true, "26px 'Jersey 10'", 4);
   if (!$("pitch") || !ear.scope) return;
   const t = ear.scope.count * ear.scope.secondsPerColumn, { hz, over } = ear.scope.strongest(t - .4, t);
@@ -98,7 +101,7 @@ function listen(sci) {
    On the glasses a middle pinch is Back: it steps the browser's history and never arrives as a key. So the live
    screen is the first history entry, the screens beside it share the second, and a bird is the third. With no
    entry left, Back leaves the app. */
-const depth = s => (s === "live" ? 0 : s === "bird" ? 2 : 1);
+const depth = s => (s === "live" ? 0 : s === "bird" || s === "mic" ? 2 : 1);
 let leaving = false;                                 // on the way back
 function go(to) {
   const d = depth(to) - depth(screen);
@@ -106,7 +109,7 @@ function go(to) {
   screen = to;
   history[d ? "pushState" : "replaceState"]({ screen, at }, "");
 }
-addEventListener("popstate", e => { leaving = false; stopClip(); screen = e.state?.screen || "live"; draw(); });
+addEventListener("popstate", e => { leaving = false; stopClip(); tuneStop(); screen = e.state?.screen || "live"; draw(); });
 history.replaceState(null, "");
 
 /* ---------------- wristband: swipes are arrow keys, index pinch is Enter. Escape is only for a desktop keyboard. ---------------- */
@@ -124,7 +127,11 @@ function key(k) {
   } else if (screen === "check") {
     if (step) setLevel(ear.level - step);            // up: more eager
     else if (k === "ArrowRight" || k === "Escape") go("live");
+    else if (k === "Enter") go("mic");
     else return false;
+  } else if (screen === "mic") {
+    if (k === "Enter") tunePinch(draw);
+    else if ((k === "ArrowLeft" && !tuneBusy()) || k === "Escape") go("check");
   } else if (step) at += step, stopClip();
   else if (screen === "bird" && k === "Enter" && hasClip()) listen(order[at]);
   else if (screen === "life" && k === "Enter" && list().length) go("bird");
@@ -135,5 +142,5 @@ function key(k) {
 }
 addEventListener("keydown", e => { if (key(e.key)) e.preventDefault(); });
 setInterval(() => { if (!document.hidden) draw(); }, 1000);
-setInterval(() => { if (!document.hidden && ear.state !== "off") paint(); }, 50);
+setInterval(() => { if (!document.hidden && (ear.state !== "off" || screen === "mic")) paint(); }, 50);
 draw();
