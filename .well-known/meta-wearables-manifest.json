@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "BirdAR",
+  "appearance": {
+    "theme_color": "#BFF9FF",
+    "icon": {
+      "src": "../icons/glasses.png",
+      "type": "monochrome"
+    },
+    "icon_background": {
+      "colors": [
+        "#137A8A",
+        "#04262D"
+      ],
+      "stops": [
+        0,
+        1
+      ],
+      "inner_glow_color": "#4FE3F0"
+    }
+  }
+}
