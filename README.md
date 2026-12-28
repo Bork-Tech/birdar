@@ -2,7 +2,7 @@
 
 Names the birds singing around you on **Meta Ray-Ban Display** glasses, with the readings behind each match: a live sound picture, pitch, loudness over the background, and how sure it is.
 
-Pinch to listen or stop. Swipe up or down to be more eager or more careful. Swipe left for Sound check, right for your life list. Open `add.html` on a phone to add it to the glasses.
+Pinch to listen or stop. Swipe up or down to be more eager or more careful. Swipe left for Sound check, right for your life list. The middle pinch goes back. Open `add.html` on a phone to add it to the glasses.
 
 ## The listening engine
 

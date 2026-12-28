@@ -51,14 +51,14 @@ const check = () => `<div class="head"><h1>Sound check</h1></div>${ear.scope && 
 const HINTS = {
   live: () => ["◀ Check", ear.state === "off" ? "Pinch: listen" : "Pinch: stop", "Life list ▶"],
   life: () => ["◀ Live", list().length ? "Pinch: open" : "", list().length ? `▲▼ ${at + 1} of ${list().length}` : ""],
-  bird: () => ["Middle pinch: back", "▲▼ Next"],
+  bird: () => ["◀ Back", "▲▼ Next"],
   check: () => ["", "Live ▶"],
 };
 let drawn = "";
 function draw() {
   if (Date.now() > noteEnd) note = "";
   at = Math.max(0, Math.min(at, list().length - 1));
-  if (screen === "bird" && !list().length) screen = "live";
+  if (screen === "bird" && !list().length) screen = "life";
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("state").className = ear.state === "off" ? "" : "on";
   $("state").textContent = note || (ear.state === "off" || ear.state === "ask" ? (screen === "live" ? `▲▼ ${LEVELS[ear.level].name}` : "") : screen === "live" ? `● Mic on  ▲▼ ${LEVELS[ear.level].name}` : "● Mic on");
@@ -73,21 +73,35 @@ function paint() {
   $("pitch").textContent = ear.state === "on" && over > 6 ? khz(hz) : "–"; $("over").textContent = ear.state === "on" && over > 6 ? Math.round(over) + " dB" : "–";
 }
 
-/* ---------------- wristband: swipes are arrow keys, index pinch is Enter, middle pinch is Escape ---------------- */
+/* ---------------- moving between screens ----------------
+   On the glasses a middle pinch is Back: it steps the browser's history and never arrives as a key. So the live
+   screen is the first history entry, the screens beside it share the second, and a bird is the third. With no
+   entry left, Back leaves the app. */
+const depth = s => (s === "live" ? 0 : s === "bird" ? 2 : 1);
+function go(to) {
+  const d = depth(to) - depth(screen);
+  if (d < 0) return history.go(d);                   // the screen changes when popstate arrives
+  screen = to;
+  history[d ? "pushState" : "replaceState"]({ screen, at }, "");
+}
+addEventListener("popstate", e => { screen = e.state?.screen || "live"; draw(); });
+history.replaceState(null, "");
+
+/* ---------------- wristband: swipes are arrow keys, index pinch is Enter. Escape is only for a desktop keyboard. ---------------- */
 function key(k) {
   const step = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0;
   if (screen === "live") {
     if (k === "Enter") ear.state === "off" ? start() : stop();
-    else if (k === "ArrowRight") screen = "life", at = 0;
-    else if (k === "ArrowLeft") screen = "check";
+    else if (k === "ArrowRight") at = 0, go("life");
+    else if (k === "ArrowLeft") go("check");
     else if (step) setLevel(ear.level - step);       // up: more eager
     else return false;                               // Back on the live screen exits the app
   } else if (screen === "check") {
     if (k !== "ArrowRight" && k !== "Escape") return false;
-    screen = "live";
+    go("live");
   } else if (step) at += step;
-  else if (screen === "life" && k === "Enter" && list().length) screen = "bird";
-  else if (k === "Escape" || k === "ArrowLeft") screen = screen === "bird" ? "life" : "live";
+  else if (screen === "life" && k === "Enter" && list().length) go("bird");
+  else if (k === "Escape" || k === "ArrowLeft") go(screen === "bird" ? "life" : "live");
   else return false;
   draw();
   return true;
