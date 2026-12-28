@@ -4,7 +4,7 @@
 html,body{margin:0;background:#000;overflow:hidden;user-select:none}
 *{box-sizing:border-box}
 #hud{--ink:#fff;--dim:#a3bdc2;--main:#4fe3f0;--warn:#ffc53d;
-  width:600px;height:600px;margin:0 auto;padding:38px 44px 34px;display:flex;flex-direction:column;background:#000;color:var(--ink);font:600 22px/1.3 Figtree,system-ui,sans-serif;overflow:hidden}
+  width:600px;height:600px;margin:0 auto;padding:38px 44px 34px;display:flex;flex-direction:column;background:#000;color:var(--ink);font:600 22px/1.3 Figtree,system-ui,sans-serif;overflow:hidden;position:relative}
 #hud p,#hud h1{margin:0}
 header,footer{display:flex;justify-content:space-between;gap:16px;flex:none;color:var(--dim);font-size:20px;white-space:nowrap}
 #clock{color:var(--ink)}
@@ -39,10 +39,21 @@ h1{font:700 40px/1.05 "Chakra Petch",sans-serif}
 .list{height:404px}
 .big{display:flex;gap:18px}
 .big .p{width:264px;height:176px;border-radius:12px;flex:none}
-.big .call{width:230px;height:176px;border-radius:12px;border:2px solid #21484d;object-fit:fill}
+.big .call{width:230px;height:176px;border-radius:12px;border:2px solid #21484d;overflow:hidden;position:relative}
+.big .call img{width:100%;height:100%;display:block}
+.big .call i{position:absolute;top:0;bottom:0;left:0;width:100%;border-left:4px solid #fff;animation:sweep 3s linear both}
+@keyframes sweep{to{transform:translateX(100%)}}
 .sci{color:var(--dim);font-style:italic}
 .facts{margin-top:10px;display:flex;flex-direction:column;gap:7px;font-size:24px}
 .facts div{display:flex;justify-content:space-between}
 .facts span{color:var(--main)}
 .facts p{color:var(--dim)}
 .credit{font-size:16px;color:var(--dim)}
+/* Blank mode: only a small dot while listening, and the bird when one sings */
+#hud.blank header,#hud.blank footer,#hud.blank #level{visibility:hidden}
+#hud.blank::after{content:"";position:absolute;right:44px;bottom:36px;width:8px;height:8px;border-radius:50%;background:var(--main);opacity:.6}
+.pop{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;animation:popin .35s cubic-bezier(.2,1.6,.4,1)}
+.pop .p{width:420px;height:280px;border-radius:20px}
+.pop p{color:var(--dim);font-size:26px}
+@keyframes popin{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){#hud *{animation:none!important}}

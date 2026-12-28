@@ -1,10 +1,11 @@
 /* BirdAR: names the birds around you on Meta Ray-Ban Display glasses, with the readings behind each match.
-   Screens, left to right: check - live - life list; pinch in the list opens a bird. */
+   Screens, left to right: check - live - life list; pinch in the list opens a bird. Down from live: blank. */
 import { ear, start, stop, setLevel, LEVELS } from "./engine/engine.js";
-import { $, esc, now, read, write, ago, day, khz, pic, say, progress, drawScope, facts } from "./engine/parts.js";
+import { $, esc, now, read, write, ago, call, day, khz, pic, say, progress, drawScope, facts, blank, goBlank, popUp } from "./engine/parts.js";
+import { saveClip, play, playing, stopClip } from "./engine/clips.js";
 
 const SAVE = "birdar-list", AGAIN_S = 600;           // hearing a bird after this long counts as another time
-const LIFE = read(SAVE, {});                         // { sci: { name, n, first, last, best, hz, over, by, rar, pic } }
+const LIFE = read(SAVE, {});                         // { sci: { name, n, first, last, best, hz, over, by, rar, pic, clip } }
 let screen = "live", at = 0, note = "", noteEnd = 0;
 let order = null;                                    // the list's order while it is open, so it doesn't move under the wearer
 const sorted = () => Object.keys(LIFE).sort((a, b) => LIFE[b].last - LIFE[a].last);
@@ -17,9 +18,14 @@ ear.onbird = (w, first) => {
   else { if (t - m.last > AGAIN_S) m.n++; m.last = t; }
   const b = LIFE[w.sci];
   b.rar = w.rar; b.by = w.by;
-  if (w.best >= b.best && w.hz) Object.assign(b, { best: w.best, hz: Math.round(w.hz), over: Math.round(w.over), pic: w.pic });
+  // Birds from before there were recordings get one the next time they sing
+  if (w.clip && (w.best >= b.best || !b.clip)) {
+    Object.assign(b, { best: Math.max(b.best, w.best), clip: 1, hz: Math.round(w.hz), over: Math.round(w.over), pic: w.pic });
+    saveClip(w.sci, w.clip).then(ok => { if (!ok) { delete b.clip; write(SAVE, LIFE); } });
+  }
   if (!b.hz) { b.hz = Math.round(w.hz); b.over = Math.round(w.over); }
   if (!write(SAVE, LIFE)) { delete b.pic; if (!write(SAVE, LIFE)) flash("Storage is full"); }
+  popUp(w);
   if (first && navigator.vibrate) navigator.vibrate(60);
 };
 ear.onchange = () => draw();
@@ -46,27 +52,32 @@ function life() {
 }
 function bird() {
   const [sci, m] = list()[at], l = ear.local.find(b => b.sci === sci), line = (a, b) => `<div>${a}<span>${esc(b)}</span></div>`;
-  return `<div class="big"><div class="p">${pic(sci, m.name, 150)}</div>${m.pic ? `<img class="call" src="${m.pic}" alt="The call you heard">` : ""}</div><h1 class="clip1" style="margin-top:14px">${esc(m.name)}</h1><p class="sci clip1">${esc(sci)}</p>
+  return `<div class="big"><div class="p">${pic(sci, m.name, 150)}</div>${m.pic ? call(m.pic, playing(sci)) : ""}</div><h1 class="clip1" style="margin-top:14px">${esc(m.name)}</h1><p class="sci clip1">${esc(sci)}</p>
     <div class="facts">${line("Best match", Math.round(m.best * 100) + "%")}${line("Loudest at", m.hz ? `${khz(m.hz)}, ${m.over} dB over noise` : "Unknown")}${line("Likely here this week", l ? Math.round(l.geo * 100) + "%" : ear.local.length ? "Unexpected" : "Unknown")}${line("First heard", day(m.first))}</div>${m.by ? `<p class="credit clip1">Photo: ${esc(m.by)}</p>` : ""}`;
 }
-const check = () => `<div class="head"><h1>Sound check</h1></div>${ear.scope && ear.state !== "off" ? scope : ""}<div class="facts">${facts()}</div>`;
+const check = () => `<div class="head"><h1>Sound check</h1></div>${ear.scope && ear.state !== "off" ? scope : ""}<div class="facts"><div>Naming birds<span>${LEVELS[ear.level].name}</span></div>${facts()}</div>`;
+const quiet = () => blank(w => `${Math.round(w.conf * 100)}% match${w.rar >= 0 ? ", " + Birds.RARITY[w.rar].toLowerCase() : ""}`);
 
 const HINTS = {
-  live: () => ["◀ Check", ear.state === "off" ? "Pinch: listen" : "Pinch: stop", "Life list ▶"],
+  live: () => ["◀ Check", ear.state === "off" ? "Pinch: listen" : "Pinch: stop", ear.state === "on" ? "▼ Blank" : "", "Life list ▶"],
   life: () => ["◀ Live", list().length ? "Pinch: open" : "", list().length ? `▲▼ ${at + 1} of ${list().length}` : ""],
-  bird: () => ["◀ Back", "▲▼ Next"],
-  check: () => ["", "Live ▶"],
+  bird: () => ["◀ Back", hasClip() ? (playing(order[at]) ? "Pinch: stop" : "Pinch: play") : "", "▲▼ Next"],
+  check: () => ["▲▼ Change", "Live ▶"],
+  blank: () => [],
 };
+const hasClip = () => !!list()[at]?.[1].clip;
 let drawn = "";
 function draw() {
   if (Date.now() > noteEnd) note = "";
   if (screen === "live") order = null;
+  if (screen === "blank" && ear.state === "off" && !leaving) go("live");   // listening stopped: say why
+  $("hud").classList.toggle("blank", screen === "blank");
   at = Math.max(0, Math.min(at, list().length - 1));
   if (screen === "bird" && !list().length) screen = "life";
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("state").className = ear.state === "off" ? "" : "on";
-  $("state").textContent = note || (ear.state === "off" || ear.state === "ask" ? (screen === "live" ? `▲▼ ${LEVELS[ear.level].name}` : "") : screen === "live" ? `● Mic on  ▲▼ ${LEVELS[ear.level].name}` : "● Mic on");
-  const html = { live, life, bird, check }[screen]();
+  $("state").textContent = note || (ear.state === "off" || ear.state === "ask" ? "" : "● Mic on");
+  const html = { live, life, bird, check, blank: quiet }[screen]();
   if (html !== drawn) { $("view").innerHTML = html; drawn = html; paint(); }
   $("hints").innerHTML = HINTS[screen]().map(h => `<span>${h}</span>`).join("");
 }
@@ -77,33 +88,44 @@ function paint() {
   $("pitch").textContent = ear.state === "on" && over > 6 ? khz(hz) : "–"; $("over").textContent = ear.state === "on" && over > 6 ? Math.round(over) + " dB" : "–";
 }
 
+function listen(sci) {
+  if (playing(sci)) return stopClip();
+  play(sci, draw).then(ok => { if (!ok) { delete LIFE[sci].clip; write(SAVE, LIFE); flash("No recording"); draw(); } });
+}
+
 /* ---------------- moving between screens ----------------
    On the glasses a middle pinch is Back: it steps the browser's history and never arrives as a key. So the live
    screen is the first history entry, the screens beside it share the second, and a bird is the third. With no
    entry left, Back leaves the app. */
 const depth = s => (s === "live" ? 0 : s === "bird" ? 2 : 1);
+let leaving = false;                                 // on the way back
 function go(to) {
   const d = depth(to) - depth(screen);
-  if (d < 0) return history.go(d);                   // the screen changes when popstate arrives
+  if (d < 0) { leaving = true; return history.go(d); }                   // the screen changes when popstate arrives
   screen = to;
   history[d ? "pushState" : "replaceState"]({ screen, at }, "");
 }
-addEventListener("popstate", e => { screen = e.state?.screen || "live"; draw(); });
+addEventListener("popstate", e => { leaving = false; stopClip(); screen = e.state?.screen || "live"; draw(); });
 history.replaceState(null, "");
 
 /* ---------------- wristband: swipes are arrow keys, index pinch is Enter. Escape is only for a desktop keyboard. ---------------- */
 function key(k) {
+  if (leaving) return true;
   const step = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0;
   if (screen === "live") {
     if (k === "Enter") ear.state === "off" ? start() : stop();
     else if (k === "ArrowRight") at = 0, order = sorted(), go("life");
     else if (k === "ArrowLeft") go("check");
-    else if (step) setLevel(ear.level - step);       // up: more eager
+    else if (k === "ArrowDown" && ear.state === "on") goBlank(), go("blank");
     else return false;                               // Back on the live screen exits the app
-  } else if (screen === "check") {
-    if (k !== "ArrowRight" && k !== "Escape") return false;
+  } else if (screen === "blank") {                   // anything brings the display back
     go("live");
-  } else if (step) at += step;
+  } else if (screen === "check") {
+    if (step) setLevel(ear.level - step);            // up: more eager
+    else if (k === "ArrowRight" || k === "Escape") go("live");
+    else return false;
+  } else if (step) at += step, stopClip();
+  else if (screen === "bird" && k === "Enter" && hasClip()) listen(order[at]);
   else if (screen === "life" && k === "Enter" && list().length) go("bird");
   else if (k === "Escape" || k === "ArrowLeft") go(screen === "bird" ? "life" : "live");
   else return false;
