@@ -4,6 +4,8 @@ Names the birds singing around you on **Meta Ray-Ban Display** glasses, with the
 
 Pinch to listen or stop. Swipe down while listening for blank mode: the display stays empty until a bird sings, and any gesture brings it back. Swipe left for Sound check, where up and down make it more eager or more careful, right for your life list. Pinch on a bird's page to play the call you heard. The middle pinch goes back. Open `add.html` on a phone to add it to the glasses.
 
+The look is pixel art: one art pixel is 4x4 display pixels. `pixels.js` turns drawn birds and saved calls into blocks; photos stay sharp.
+
 ## The listening engine
 
 `engine/` is the same in BirdAR (Bork-Tech) and Birddex (Borked-Reality). Change it in both.
@@ -25,4 +27,4 @@ Sound never leaves the glasses. Bird photos load from BirdNET's species service 
 - The icon in the glasses' app list comes from `.well-known/meta-wearables-manifest.json` and the one-color `icons/glasses.png`, not from the favicon. `.nojekyll` makes GitHub Pages serve that folder.
 - No build step. It uses ES modules, so serve the folder over HTTPS or localhost.
 
-Fonts: Chakra Petch and Figtree, SIL Open Font License. Not made or endorsed by the Cornell Lab, the BirdNET-Team or Merlin.
+Fonts: Jersey 10 and Figtree, SIL Open Font License. Not made or endorsed by the Cornell Lab, the BirdNET-Team or Merlin.

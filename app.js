@@ -3,6 +3,7 @@
 import { ear, start, stop, setLevel, LEVELS } from "./engine/engine.js";
 import { $, esc, now, read, write, ago, call, day, khz, pic, say, progress, drawScope, facts, blank, goBlank, popUp } from "./engine/parts.js";
 import { saveClip, play, playing, stopClip } from "./engine/clips.js";
+import { pixelate } from "./pixels.js";
 
 const SAVE = "birdar-list", AGAIN_S = 600;           // hearing a bird after this long counts as another time
 const LIFE = read(SAVE, {});                         // { sci: { name, n, first, last, best, hz, over, by, rar, pic, clip } }
@@ -38,7 +39,7 @@ function live() {
   if (ear.state === "load") return scope + progress();
   const all = [...ear.heard.values()].reverse();
   if (ear.state === "off" && ear.trouble) return say(Birds.svg("Owl", 150), ...ear.trouble);
-  if (ear.state === "off" && !all.length) return say(Birds.svg("Robin", 170), "BirdAR", "Pinch to hear which birds are around you.");
+  if (ear.state === "off" && !all.length) return say(`<img class="px" src="icons/mark.svg" width="168" height="144" alt="">`, "BirdAR", "Pinch to hear which birds are around you.");
   const g = ear.guess, rows = all.slice(0, g ? 2 : 3).map(w => row(w.sci, w.name, w.hz ? `${khz(w.hz)}, ${Math.round(w.over)} dB over noise` : Birds.RARITY[w.rar] || "Heard here", Math.round(w.conf * 100) + "%", ago(w.last), now() - w.last < 6 ? "sing" : "")).join("");
   return `${ear.scope ? scope : ""}<div class="read"><span>Pitch <b id="pitch">–</b></span><span>Over noise <b id="over">–</b></span><span>Birds <b>${all.length}</b></span></div>
     <div class="rows">${rows || `<div class="row maybe">Listening. ${ear.local.length ? `${ear.local.length} birds are likely here this week.` : "Birds show up here when they sing."}</div>`}${g ? `<div class="row maybe clip1">Maybe ${esc(g.name)}, ${Math.round(g.conf * 100)}%</div>` : ""}</div>`;
@@ -52,10 +53,10 @@ function life() {
 }
 function bird() {
   const [sci, m] = list()[at], l = ear.local.find(b => b.sci === sci), line = (a, b) => `<div>${a}<span>${esc(b)}</span></div>`;
-  return `<div class="big"><div class="p">${pic(sci, m.name, 150)}</div>${m.pic ? call(m.pic, playing(sci)) : ""}</div><h1 class="clip1" style="margin-top:14px">${esc(m.name)}</h1><p class="sci clip1">${esc(sci)}</p>
+  return `<div class="big"><div class="p">${pic(sci, m.name, 150)}</div>${m.pic ? call(m.pic, playing(sci)) : ""}</div><h1 class="clip1 ${m.name.length > 21 ? "long" : ""}" style="margin-top:14px">${esc(m.name)}</h1><p class="sci clip1">${esc(sci)}</p>
     <div class="facts">${line("Best match", Math.round(m.best * 100) + "%")}${line("Loudest at", m.hz ? `${khz(m.hz)}, ${m.over} dB over noise` : "Unknown")}${line("Likely here this week", l ? Math.round(l.geo * 100) + "%" : ear.local.length ? "Unexpected" : "Unknown")}${line("First heard", day(m.first))}</div>${m.by ? `<p class="credit clip1">Photo: ${esc(m.by)}</p>` : ""}`;
 }
-const check = () => `<div class="head"><h1>Sound check</h1></div>${ear.scope && ear.state !== "off" ? scope : ""}<div class="facts"><div>Naming birds<span>${LEVELS[ear.level].name}</span></div>${facts()}</div>`;
+const check = () => `<div class="check"><div class="head"><h1>Sound check</h1></div>${ear.scope && ear.state !== "off" ? scope.replace("226", "150") : ""}<div class="facts"><div>Naming birds<span>${LEVELS[ear.level].name}</span></div>${facts()}</div></div>`;
 const quiet = () => blank(w => `${Math.round(w.conf * 100)}% match${w.rar >= 0 ? ", " + Birds.RARITY[w.rar].toLowerCase() : ""}`);
 
 const HINTS = {
@@ -76,13 +77,13 @@ function draw() {
   if (screen === "bird" && !list().length) screen = "life";
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   $("state").className = ear.state === "off" ? "" : "on";
-  $("state").textContent = note || (ear.state === "off" || ear.state === "ask" ? "" : "● Mic on");
+  $("state").textContent = note || (ear.state === "off" || ear.state === "ask" ? "" : "■ Mic on");
   const html = { live, life, bird, check, blank: quiet }[screen]();
-  if (html !== drawn) { $("view").innerHTML = html; drawn = html; paint(); }
+  if (html !== drawn) { $("view").innerHTML = html; drawn = html; pixelate($("view")); paint(); }
   $("hints").innerHTML = HINTS[screen]().map(h => `<span>${h}</span>`).join("");
 }
 function paint() {
-  drawScope("#4fe3f0", true);
+  drawScope("#4fe3f0", true, "26px 'Jersey 10'", 4);
   if (!$("pitch") || !ear.scope) return;
   const t = ear.scope.count * ear.scope.secondsPerColumn, { hz, over } = ear.scope.strongest(t - .4, t);
   $("pitch").textContent = ear.state === "on" && over > 6 ? khz(hz) : "–"; $("over").textContent = ear.state === "on" && over > 6 ? Math.round(over) + " dB" : "–";
